@@ -133,7 +133,7 @@ object Backup {
             when (type) {
                 "s" -> value as? String ?: error("expected text")
                 "b" -> value as? Boolean ?: error("expected boolean")
-                "i" -> (value as? Number)?.let { number ->\n                    val parsed = number.toLong()\n                    require(number.toDouble() == parsed.toDouble() && parsed in Int.MIN_VALUE..Int.MAX_VALUE) { "expected integer" }\n                    parsed.toInt()\n                } ?: error("expected integer")
+                "i" -> (value as? Number)?.let { number ->\n                    val parsed = number.toLong()\n                    require(number.toDouble() == parsed.toDouble() && parsed >= Int.MIN_VALUE.toLong() && parsed <= Int.MAX_VALUE.toLong()) { "expected integer" }\n                    parsed.toInt()\n                } ?: error("expected integer")
                 "f" -> {
                     val number = (value as? Number)?.toFloat() ?: error("expected decimal")
                     require(number.isFinite()) { "non-finite decimal" }

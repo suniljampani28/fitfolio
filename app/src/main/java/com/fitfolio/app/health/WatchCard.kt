@@ -58,6 +58,11 @@ data class WatchData(
     val workoutMin: Long?
 )
 
+/** True when at least one Health Connect metric is present. */
+internal fun WatchData.hasAnyData(): Boolean =
+    steps != null || kcal != null || avgHr != null || maxHr != null ||
+        restingHr != null || sleepMin != null || workoutMin != null
+
 private val permissions = setOf(
     HealthPermission.getReadPermission(StepsRecord::class),
     HealthPermission.getReadPermission(TotalCaloriesBurnedRecord::class),
@@ -109,7 +114,7 @@ internal sealed interface WatchState {
     data object Loading : WatchState
     data object Unavailable : WatchState
     data object NeedPermission : WatchState
-    data class Ready(val data: WatchData) : WatchState
+    data class Ready(val data: WatchData, val updatedAt: LocalTime) : WatchState
     data class Failed(val message: String) : WatchState
 }
 
@@ -143,7 +148,7 @@ fun rememberWatchController(): WatchController {
                 val client = HealthConnectClient.getOrCreate(context)
                 val granted = client.permissionController.getGrantedPermissions()
                 if (!granted.containsAll(permissions)) WatchState.NeedPermission
-                else WatchState.Ready(loadToday(client))
+                else WatchState.Ready(loadToday(client), LocalTime.now())
             }
         } catch (e: Exception) {
             WatchState.Failed(e.message ?: "Could not read watch data")
@@ -188,16 +193,15 @@ fun WatchCard(controller: WatchController, modifier: Modifier = Modifier) {
                     Text(s.message, style = MaterialTheme.typography.bodySmall, color = Ember)
                     OutlinedButton(onClick = { controller.refresh() }) { Text("Try again") }
                 }
-                is WatchState.Ready -> ReadyContent(s.data) { controller.refresh() }
+                is WatchState.Ready -> ReadyContent(s.data, s.updatedAt) { controller.refresh() }
             }
         }
     }
 }
 
 @Composable
-private fun ReadyContent(d: WatchData, onRefresh: () -> Unit) {
-    val none = d.steps == null && d.kcal == null && d.avgHr == null && d.sleepMin == null && d.restingHr == null
-    if (none) {
+private fun ReadyContent(d: WatchData, updatedAt: LocalTime, onRefresh: () -> Unit) {
+    if (!d.hasAnyData()) {
         Text(
             "No data yet. Open Garmin Connect to sync your watch, then refresh.",
             style = MaterialTheme.typography.bodySmall
@@ -222,6 +226,11 @@ private fun ReadyContent(d: WatchData, onRefresh: () -> Unit) {
             )
         }
     }
+    Text(
+        "Updated at " + updatedAt.format(java.time.format.DateTimeFormatter.ofPattern("HH:mm")),
+        style = MaterialTheme.typography.labelSmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant
+    )
     OutlinedButton(onClick = onRefresh, shape = RoundedCornerShape(12.dp)) { Text("Refresh") }
 }
 

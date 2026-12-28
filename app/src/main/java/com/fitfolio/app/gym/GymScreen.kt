@@ -630,7 +630,7 @@ private fun TargetMuscleMap(muscle: String?) {
             val sx = size.width / 164f
             val sy = size.height / 126f
             fun p(x: Float, y: Float) = Offset(x * sx, y * sy)
-            fun rect(x: Float, y: Float, w: Float, h: Float) =
+            fun rect(w: Float, h: Float) =
                 androidx.compose.ui.geometry.Size(w * sx, h * sy)
             fun target(name: String) = muscle.equals(name, ignoreCase = true)
             fun fill(name: String, secondaryName: String? = null): Color =

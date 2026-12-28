@@ -10,6 +10,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -81,6 +82,7 @@ import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -618,14 +620,17 @@ private fun RestTimerCard(onStart: (Int) -> Unit) {
 @Composable
 private fun TargetMuscleMap(muscle: String?) {
     val active = MaterialTheme.colorScheme.primary
-    val secondary = Color(0xFFFFB45E)
-    val base = Color(0xFF718096).copy(alpha = 0.58f)
-    val outline = Color(0xFFB8C4D4).copy(alpha = 0.68f)
-
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(5.dp)
     ) {
+        if (muscle.equals("Quads", ignoreCase = true)) {
+            Image(
+                painter = painterResource(id = com.fitfolio.app.R.drawable.muscle_quads),
+                contentDescription = "Front and rear anatomical muscle illustration with quadriceps highlighted in red",
+                modifier = Modifier.width(190.dp).height(174.dp)
+            )
+        } else {
         Canvas(Modifier.width(164.dp).height(126.dp)) {
             val sx = size.width / 164f
             val sy = size.height / 126f
@@ -695,6 +700,7 @@ private fun TargetMuscleMap(muscle: String?) {
             limb("none", 115f, 108f, 112f, 115f, 3f, base)
             limb("none", 133f, 108f, 136f, 115f, 3f, base)
         }
+        }
         Row(
             Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceEvenly,
@@ -712,7 +718,6 @@ private fun TargetMuscleMap(muscle: String?) {
         )
     }
 }
-
 @Composable
 private fun ExerciseHeader(state: ExerciseState) {
     val ex = state.planned

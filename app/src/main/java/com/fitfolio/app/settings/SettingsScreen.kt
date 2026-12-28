@@ -13,12 +13,14 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -168,30 +170,30 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
         item {
             SettingsCard("Watch data", "Garmin Connect writes to Health Connect after each sync. The Workout tab shows today's data once you allow access there.") {}
         }
-        if (confirmRestore) {
-        androidx.compose.material3.AlertDialog(
+        message?.let { m ->
+            item { Text(m, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary) }
+        }
+    }
+
+    if (confirmRestore) {
+        AlertDialog(
             onDismissRequest = { confirmRestore = false },
             title = { Text("Replace this phone's data?") },
             text = {
                 Text("Restoring a backup replaces your current workouts, body reports, profile and settings. Export a backup first if you may need the current data.")
             },
             confirmButton = {
-                androidx.compose.material3.TextButton(onClick = {
+                TextButton(onClick = {
                     confirmRestore = false
                     import.launch(arrayOf("application/json", "text/plain", "*/*"))
                 }) { Text("Choose backup") }
             },
             dismissButton = {
-                androidx.compose.material3.TextButton(onClick = { confirmRestore = false }) {
+                TextButton(onClick = { confirmRestore = false }) {
                     Text("Cancel")
                 }
             }
         )
-    }
-
-    message?.let { m ->
-            item { Text(m, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary) }
-        }
     }
 }
 

@@ -108,7 +108,8 @@ class GymStore(private val context: Context) {
             val arr = JSONArray()
             sets.forEach { arr.put(JSONObject().put("w", it.weightKg).put("r", it.reps)) }
             day.put(name, arr)
-            sets.filter { it.reps > 0 }.maxByOrNull { it.weightKg * 100 + it.reps }?.let {
+            sets.filter { it.reps > 0 && it.weightKg.isFinite() && it.weightKg >= 0.0 }
+                .maxByOrNull { it.weightKg * (1.0 + it.reps / 30.0) }?.let {
                 last.put(name, JSONObject().put("w", it.weightKg).put("r", it.reps))
             }
         }
@@ -144,9 +145,11 @@ class GymStore(private val context: Context) {
                 var best: JSONObject? = null
                 for (i in 0 until arr.length()) {
                     val s = arr.getJSONObject(i)
-                    if (s.getInt("r") <= 0) continue
+                    if (s.getInt("r") <= 0 || !s.getDouble("w").isFinite() || s.getDouble("w") < 0.0) continue
                     val b = best
-                    if (b == null || s.getDouble("w") * 100 + s.getInt("r") > b.getDouble("w") * 100 + b.getInt("r")) best = s
+                    val score = s.getDouble("w") * (1.0 + s.getInt("r") / 30.0)
+                    val bestScore = b?.let { it.getDouble("w") * (1.0 + it.getInt("r") / 30.0) }
+                    if (bestScore == null || score > bestScore) best = s
                 }
                 best?.let { out.put(name, JSONObject().put("w", it.getDouble("w")).put("r", it.getInt("r"))) }
             }

@@ -3,6 +3,7 @@ package com.fitfolio.app.gym
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
+import android.graphics.BitmapFactory
 import androidx.compose.runtime.collectAsState
 import androidx.core.content.ContextCompat
 import com.fitfolio.app.timer.RestTimer
@@ -80,9 +81,9 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -620,13 +621,20 @@ private fun RestTimerCard(onStart: (Int) -> Unit) {
 @Composable
 private fun TargetMuscleMap(muscle: String?) {
     val active = MaterialTheme.colorScheme.primary
+    // Decode the optional WebP defensively; a resource decoding mismatch must not crash the workout screen.
+    val context = LocalContext.current
+    val quadImage = remember(context) {
+        runCatching {
+            BitmapFactory.decodeResource(context.resources, com.fitfolio.app.R.drawable.muscle_quads)?.asImageBitmap()
+        }.getOrNull()
+    }
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(5.dp)
     ) {
-        if (muscle.equals("Quads", ignoreCase = true)) {
+        if (muscle.equals("Quads", ignoreCase = true) && quadImage != null) {
             Image(
-                painter = painterResource(id = com.fitfolio.app.R.drawable.muscle_quads),
+                bitmap = quadImage,
                 contentDescription = "Front and rear anatomical muscle illustration with quadriceps highlighted in red",
                 modifier = Modifier.width(190.dp).height(174.dp)
             )

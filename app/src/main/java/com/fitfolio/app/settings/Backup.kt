@@ -39,6 +39,38 @@ object Backup {
             stream.write(bytes)
             stream.flush()
         } ?: error("Could not write backup file")
+
+        // Re-open the destination and validate the bytes that were actually persisted.
+        val savedBytes = context.contentResolver.openInputStream(uri)?.use { input ->
+            val output = java.io.ByteArrayOutputStream()
+            val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+            var total = 0
+            while (true) {
+                val count = input.read(buffer)
+                if (count < 0) break
+                total += count
+                require(total <= MAX_BACKUP_BYTES) { "Saved backup is too large" }
+                output.write(buffer, 0, count)
+            }
+            output.toByteArray()
+        } ?: error("Could not verify the saved backup")
+        val saved = try {
+            JSONObject(savedBytes.toString(Charsets.UTF_8))
+        } catch (e: Exception) {
+            throw IllegalStateException("Backup was written but could not be verified", e)
+        }
+        check(saved.optString("app") == APP_ID && saved.optInt("version", -1) == CURRENT_VERSION) {
+            "Backup was written but its header could not be verified"
+        }
+        for (name in files) {
+            val section = saved.optJSONObject(name)
+                ?: error("Backup was written but '$name' could not be verified")
+            val keys = section.keys()
+            while (keys.hasNext()) {
+                val key = keys.next()
+                decode(section.getJSONObject(key), CURRENT_VERSION, "$name.$key")
+            }
+        }
     }
 
     /**

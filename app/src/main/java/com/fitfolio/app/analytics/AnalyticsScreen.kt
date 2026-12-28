@@ -40,7 +40,19 @@ import com.fitfolio.app.bca.BcaField
 import com.fitfolio.app.bca.BcaStore
 import com.fitfolio.app.gym.ExerciseInfo
 import com.fitfolio.app.gym.GymStore
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import com.fitfolio.app.gym.PlanEngine
+import com.fitfolio.app.gym.WorkoutText
 import com.fitfolio.app.profile.ProfileStore
 import com.fitfolio.app.ui.theme.Ember
 import java.time.LocalDate
@@ -57,12 +69,16 @@ private class AnalyticsData(
 fun AnalyticsScreen(modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val today = remember { LocalDate.now() }
-    // Loaded once when the tab opens. The tab is rebuilt each time it is selected, so it stays current.
-    val data = remember {
-        val gym = GymStore(context)
+    val gym = remember { GymStore(context) }
+    // Loaded when the tab opens, and again after a workout is deleted.
+    var version by remember { mutableIntStateOf(0) }
+    val data = remember(version) {
         AnalyticsData(gym.completions(), gym.history(), gym.allCompletionStats(), BcaStore(context).readings())
     }
     val engine = remember { PlanEngine.forProfile(ProfileStore(context).load()) }
+    var openDay by remember { mutableStateOf<LocalDate?>(null) }
+    var confirmDelete by remember { mutableStateOf<LocalDate?>(null) }
+    val days = remember(data) { data.completions.keys.sortedDescending().take(30) }
     val streak = remember(data) { engine.streak(today, data.completions) }
     val longest = remember(data) { Analytics.longestStreak(data.completions, engine) }
     val avg = remember(data) { Analytics.overallCompletion(data.stats) }
@@ -103,8 +119,104 @@ fun AnalyticsScreen(modifier: Modifier = Modifier) {
         }
         item(key = "prs") { PrCard(prs) }
         item(key = "body") { BodyCard(data.bca) }
+        item(key = "historyTitle") {
+            Column {
+                Text("Workout history", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Text(
+                    if (days.isEmpty()) "Finished workouts appear here." else "Last ${days.size} workouts. Tap one to see sets.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+        items(days, key = { "day-$it" }, contentType = { "day" }) { day ->
+            val n = data.completions.getValue(day)
+            val stats = data.stats[day]
+            val sets = data.history[day]?.values?.sumOf { it.size } ?: 0
+            Card(
+                Modifier.fillMaxWidth().clickable { openDay = day },
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                elevation = CardDefaults.cardElevation(0.dp)
+            ) {
+                Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(day.format(historyDateFmt), fontWeight = FontWeight.SemiBold)
+                        Text(
+                            "${engine.sessionTypeFor(n - 1).title}  |  $sets sets",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    if (stats != null && stats.second > 0) {
+                        Text(
+                            "${stats.first * 100 / stats.second}%",
+                            color = MaterialTheme.colorScheme.primary,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    openDay?.let { day ->
+        val sets = data.history[day] ?: emptyMap()
+        val n = data.completions[day]
+        val title = n?.let { engine.sessionTypeFor(it - 1).title }
+        val stats = data.stats[day]
+        AlertDialog(
+            onDismissRequest = { openDay = null },
+            title = { Text(day.format(historyDateFmt) + (title?.let { "\n$it" } ?: "")) },
+            text = {
+                Column(Modifier.heightIn(max = 400.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (sets.isEmpty()) Text("No sets were logged.")
+                    sets.forEach { (name, list) ->
+                        Column {
+                            Text(name, fontWeight = FontWeight.SemiBold)
+                            Text(
+                                list.joinToString("   ") { s -> if (s.weightKg > 0) "${fmt(s.weightKg)} kg x ${s.reps}" else "${s.reps}" },
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    WorkoutText.share(context, WorkoutText.summary(day, title, sets, stats?.first, stats?.second))
+                }) { Text("Share") }
+            },
+            dismissButton = {
+                Row {
+                    TextButton(onClick = {
+                        confirmDelete = day
+                        openDay = null
+                    }) { Text("Delete", color = Ember) }
+                    TextButton(onClick = { openDay = null }) { Text("Close") }
+                }
+            }
+        )
+    }
+
+    confirmDelete?.let { day ->
+        AlertDialog(
+            onDismissRequest = { confirmDelete = null },
+            title = { Text("Delete this workout?") },
+            text = { Text("The sets from ${day.format(historyDateFmt)} are removed and your streak and stats are recalculated. This can't be undone.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    gym.deleteDay(day)
+                    confirmDelete = null
+                    version++
+                }) { Text("Delete", color = Ember) }
+            },
+            dismissButton = { TextButton(onClick = { confirmDelete = null }) { Text("Cancel") } }
+        )
     }
 }
+
+private val historyDateFmt = DateTimeFormatter.ofPattern("EEE d MMM yyyy")
 
 @Composable
 private fun AppCard(title: String, subtitle: String? = null, content: @Composable () -> Unit) {

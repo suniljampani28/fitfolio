@@ -1,11 +1,9 @@
 package com.fitfolio.app.gym
 
 import android.content.Context
-import android.graphics.Bitmap
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
-import java.io.FileOutputStream
 import java.time.LocalDate
 
 data class SetLog(val weightKg: Double, val reps: Int)
@@ -116,6 +114,44 @@ class GymStore(private val context: Context) {
         }
         history.put(date.toString(), day)
         prefs.edit().putString(KEY_HISTORY, history.toString()).putString(KEY_LAST_LIFTS, last.toString()).apply()
+    }
+
+    /**
+     * Removes a finished workout: its completion, logged sets and stats. "Last lift" values are rebuilt
+     * from the remaining history, so suggestions do not keep numbers from a deleted day.
+     */
+    fun deleteDay(date: LocalDate) {
+        val key = date.toString()
+        val completions = JSONObject(prefs.getString(KEY_COMPLETIONS, "{}") ?: "{}").apply { remove(key) }
+        val history = JSONObject(prefs.getString(KEY_HISTORY, "{}") ?: "{}").apply { remove(key) }
+        val stats = JSONObject(prefs.getString(KEY_STATS, "{}") ?: "{}").apply { remove(key) }
+        prefs.edit()
+            .putString(KEY_COMPLETIONS, completions.toString())
+            .putString(KEY_HISTORY, history.toString())
+            .putString(KEY_STATS, stats.toString())
+            .putString(KEY_LAST_LIFTS, lastLiftsFrom(history).toString())
+            .apply()
+    }
+
+    /** Best set per exercise from the most recent day each exercise was logged. */
+    private fun lastLiftsFrom(history: JSONObject): JSONObject {
+        val out = JSONObject()
+        val dates = history.keys().asSequence().sorted().toList()
+        for (date in dates) {
+            val day = history.getJSONObject(date)
+            for (name in day.keys()) {
+                val arr = day.getJSONArray(name)
+                var best: JSONObject? = null
+                for (i in 0 until arr.length()) {
+                    val s = arr.getJSONObject(i)
+                    if (s.getInt("r") <= 0) continue
+                    val b = best
+                    if (b == null || s.getDouble("w") * 100 + s.getInt("r") > b.getDouble("w") * 100 + b.getInt("r")) best = s
+                }
+                best?.let { out.put(name, JSONObject().put("w", it.getDouble("w")).put("r", it.getInt("r"))) }
+            }
+        }
+        return out
     }
 
     private companion object {

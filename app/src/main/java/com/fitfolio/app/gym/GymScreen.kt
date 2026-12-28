@@ -85,7 +85,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.MonitorWeight
+import androidx.compose.material.icons.filled.Share
 import com.fitfolio.app.bca.BcaField
 import com.fitfolio.app.bca.BcaStore
 import com.fitfolio.app.health.WatchCard
@@ -270,7 +273,42 @@ fun GymScreen(modifier: Modifier = Modifier) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     when (status.kind) {
                         DayKind.REST -> StatusRow(Icons.Filled.Bedtime, "Rest day", "Recovery keeps your streak alive. Next up: ${status.session.type.title}.")
-                        DayKind.DONE -> StatusRow(Icons.Filled.EmojiEvents, "Done for today", "${status.session.type.title} completed. Great work.")
+                        DayKind.DONE -> {
+                            StatusRow(Icons.Filled.EmojiEvents, "Done for today", "${status.session.type.title} completed. Great work.")
+                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                OutlinedButton(
+                                    onClick = {
+                                        // Reopens today's session with the logged sets filled in.
+                                        store.deleteDay(today)
+                                        store.setCheckedIn(today)
+                                        answeredYes = true
+                                        completions = store.completions()
+                                    },
+                                    shape = RoundedCornerShape(14.dp),
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Icon(Icons.Filled.Edit, null, Modifier.size(18.dp))
+                                    Spacer(Modifier.width(6.dp))
+                                    Text("Edit")
+                                }
+                                OutlinedButton(
+                                    onClick = {
+                                        val sets = store.history()[today] ?: emptyMap()
+                                        val stats = store.completionStats(today)
+                                        WorkoutText.share(
+                                            context,
+                                            WorkoutText.summary(today, status.session.type.title, sets, stats?.first, stats?.second)
+                                        )
+                                    },
+                                    shape = RoundedCornerShape(14.dp),
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Icon(Icons.Filled.Share, null, Modifier.size(18.dp))
+                                    Spacer(Modifier.width(6.dp))
+                                    Text("Share")
+                                }
+                            }
+                        }
                         DayKind.SKIPPED -> {
                             StatusRow(Icons.Filled.Replay, "Postponed", "${status.session.type.title} moves to tomorrow. The plan shifts by a day.")
                             OutlinedButton(onClick = {
@@ -365,7 +403,8 @@ fun GymScreen(modifier: Modifier = Modifier) {
                             store.saveCompletionStats(today, doneSets, totalSets)
                             store.completeSession(today, status.sessionNumber)
                             store.setSkipped(null)
-                            store.clearDraft()
+                            // Keep today's inputs so "Edit" can reopen the session with them filled in.
+                            store.saveDraft(today, encodeDraft(exerciseStates))
                             completions = store.completions()
                         }
                     ) {
@@ -584,6 +623,8 @@ private fun ExerciseHeader(state: ExerciseState) {
         if (ex.log == LogKind.WEIGHTED || ex.log == LogKind.BODYWEIGHT) ExerciseInfo.alternativesOf(ex.name) else emptyList()
     }
     var menu by remember { mutableStateOf(false) }
+    var showCues by remember { mutableStateOf(false) }
+    val cues = remember(state.name) { ExerciseCues.forExercise(state.name) }
     Box(
         Modifier
             .fillMaxWidth()
@@ -625,6 +666,15 @@ private fun ExerciseHeader(state: ExerciseState) {
                 if (allDone) {
                     Icon(Icons.Filled.CheckCircle, null, tint = MaterialTheme.colorScheme.primary)
                 }
+                if (cues.isNotEmpty()) {
+                    IconButton(onClick = { showCues = !showCues }) {
+                        Icon(
+                            Icons.Filled.Info,
+                            contentDescription = "How to do it",
+                            tint = if (showCues) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
                 if (alternatives.isNotEmpty()) {
                     Box {
                         IconButton(onClick = { menu = true }) {
@@ -641,6 +691,21 @@ private fun ExerciseHeader(state: ExerciseState) {
                                 )
                             }
                         }
+                    }
+                }
+            }
+            if (showCues) {
+                Column(
+                    Modifier
+                        .padding(top = 6.dp)
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f))
+                        .padding(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    cues.forEach {
+                        Text("•  $it", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurface)
                     }
                 }
             }

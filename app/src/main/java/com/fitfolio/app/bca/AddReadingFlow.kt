@@ -28,7 +28,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.SelectableDates
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberDatePickerState
+import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
 
 private fun parseValue(text: String): Double? = text.replace(',', '.').toDoubleOrNull()
 
@@ -38,6 +49,7 @@ private fun isBad(field: BcaField, text: String): Boolean {
     return v == null || v < field.min || v > field.max
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun AddReadingFlow(
     store: BcaStore,
@@ -47,6 +59,30 @@ internal fun AddReadingFlow(
 ) {
     var dateText by remember { mutableStateOf(LocalDate.now().toString()) }
     val inputs = remember { mutableStateMapOf<BcaField, String>() }
+    var pickDate by remember { mutableStateOf(false) }
+
+    if (pickDate) {
+        // The picker works in UTC midnight milliseconds.
+        val state = rememberDatePickerState(
+            initialSelectedDateMillis = LocalDate.parse(dateText).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli(),
+            selectableDates = object : SelectableDates {
+                override fun isSelectableDate(utcTimeMillis: Long): Boolean =
+                    utcTimeMillis <= LocalDate.now().atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+            }
+        )
+        DatePickerDialog(
+            onDismissRequest = { pickDate = false },
+            confirmButton = {
+                TextButton(onClick = {
+                    state.selectedDateMillis?.let {
+                        dateText = Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate().toString()
+                    }
+                    pickDate = false
+                }) { Text("OK") }
+            },
+            dismissButton = { TextButton(onClick = { pickDate = false }) { Text("Cancel") } }
+        ) { DatePicker(state = state) }
+    }
 
     LazyColumn(
         modifier = modifier.fillMaxWidth(),
@@ -66,16 +102,14 @@ internal fun AddReadingFlow(
             )
         }
         item(key = "date") {
-            val dateOk = runCatching { LocalDate.parse(dateText) }.isSuccess
-            OutlinedTextField(
-                value = dateText,
-                onValueChange = { dateText = it },
-                label = { Text("Report date (YYYY-MM-DD)") },
-                singleLine = true,
-                isError = !dateOk,
+            OutlinedButton(
+                onClick = { pickDate = true },
                 shape = RoundedCornerShape(12.dp),
-                modifier = Modifier.fillMaxWidth()
-            )
+                modifier = Modifier.fillMaxWidth().height(56.dp)
+            ) {
+                Icon(Icons.Filled.CalendarMonth, null)
+                Text("  Report date: " + LocalDate.parse(dateText).format(DateTimeFormatter.ofPattern("d MMM yyyy")))
+            }
         }
         items(formFields, key = { it.name }) { f ->
             val text = inputs[f] ?: ""

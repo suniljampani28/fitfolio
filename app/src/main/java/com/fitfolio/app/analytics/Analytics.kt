@@ -79,14 +79,14 @@ object Analytics {
         return best.values.map { it.second }.sortedByDescending { it.weightKg * (1 + it.reps / 30.0) }
     }
 
-    fun longestStreak(completions: Map<LocalDate, Int>): Int {
+    fun longestStreak(completions: Map<LocalDate, Int>, engine: PlanEngine): Int {
         if (completions.isEmpty()) return 0
         var day = completions.keys.min()
         val last = completions.keys.max().plusDays(1)
         var run = 0
         var best = 0
         while (!day.isAfter(last)) {
-            if (completions.containsKey(day) || PlanEngine.isRestDay(day, completions)) {
+            if (completions.containsKey(day) || engine.isRestDay(day, completions)) {
                 run++
                 if (run > best) best = run
             } else {
@@ -97,10 +97,10 @@ object Analytics {
         return best
     }
 
-    fun markFor(day: LocalDate, today: LocalDate, completions: Map<LocalDate, Int>): DayMark {
+    fun markFor(day: LocalDate, today: LocalDate, completions: Map<LocalDate, Int>, engine: PlanEngine): DayMark {
         if (completions.containsKey(day)) return DayMark.TRAINED
         if (day.isAfter(today)) return DayMark.NONE
-        if (PlanEngine.isRestDay(day, completions)) return DayMark.REST
+        if (engine.isRestDay(day, completions)) return DayMark.REST
         val first = completions.keys.minOrNull() ?: return DayMark.NONE
         return if (day.isBefore(first) || day == today) DayMark.NONE else DayMark.MISSED
     }

@@ -4,13 +4,19 @@ import com.fitfolio.app.analytics.Analytics
 import com.fitfolio.app.analytics.DayMark
 import com.fitfolio.app.gym.ExerciseInfo
 import com.fitfolio.app.gym.LastLift
+import com.fitfolio.app.gym.PlanEngine
 import com.fitfolio.app.gym.SetLog
+import com.fitfolio.app.profile.Experience
+import com.fitfolio.app.profile.Goal
+import com.fitfolio.app.profile.PlanConfig
+import com.fitfolio.app.profile.WeakArea
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import java.time.LocalDate
 
 class AnalyticsTest {
     private val mon = LocalDate.of(2026, 1, 5) // a Monday
+    private val athlete = PlanEngine(PlanConfig(6, Goal.ATHLETIC, Experience.INTERMEDIATE, WeakArea.LEGS))
 
     @Test
     fun countsSetsPerMuscleInTheWeek() {
@@ -47,15 +53,15 @@ class AnalyticsTest {
     @Test
     fun longestStreakCountsRestDay() {
         val c = (1..6).associate { mon.plusDays((it - 1).toLong()) to it } + (mon.plusDays(8) to 7)
-        assertEquals(7, Analytics.longestStreak(c)) // 6 sessions + rest day, then a miss
+        assertEquals(7, Analytics.longestStreak(c, athlete)) // 6 sessions + rest day, then a miss
     }
 
     @Test
     fun missedAndFutureDaysAreMarked() {
         val c = mapOf(mon to 1)
-        assertEquals(DayMark.TRAINED, Analytics.markFor(mon, mon.plusDays(3), c))
-        assertEquals(DayMark.MISSED, Analytics.markFor(mon.plusDays(1), mon.plusDays(3), c))
-        assertEquals(DayMark.NONE, Analytics.markFor(mon.plusDays(5), mon.plusDays(3), c))
+        assertEquals(DayMark.TRAINED, Analytics.markFor(mon, mon.plusDays(3), c, athlete))
+        assertEquals(DayMark.MISSED, Analytics.markFor(mon.plusDays(1), mon.plusDays(3), c, athlete))
+        assertEquals(DayMark.NONE, Analytics.markFor(mon.plusDays(5), mon.plusDays(3), c, athlete))
     }
 
     @Test

@@ -17,6 +17,7 @@ import com.fitfolio.app.bca.BcaStore
 import com.fitfolio.app.gym.DayKind
 import com.fitfolio.app.gym.GymStore
 import com.fitfolio.app.gym.PlanEngine
+import com.fitfolio.app.profile.ProfileStore
 import com.fitfolio.app.settings.AppSettings
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -57,7 +58,8 @@ object Reminders {
         if (!canNotify(context)) return
         val today = LocalDate.now()
         val gym = GymStore(context)
-        val status = PlanEngine.statusFor(today, gym.completions(), gym.skippedDate() == today)
+        val engine = PlanEngine.forProfile(ProfileStore(context).load())
+        val status = engine.statusFor(today, gym.completions(), gym.skippedDate() == today)
         if (status.kind == DayKind.TRAINING) {
             post(context, ID_WORKOUT, "Time to train", "Today: ${status.session.type.title}. Check in and log your sets.")
         }

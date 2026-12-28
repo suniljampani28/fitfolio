@@ -85,7 +85,11 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.compose.material.icons.filled.MonitorWeight
+import com.fitfolio.app.bca.BcaField
+import com.fitfolio.app.bca.BcaStore
 import com.fitfolio.app.health.WatchCard
+import com.fitfolio.app.profile.ProfileStore
 import com.fitfolio.app.health.rememberWatchController
 import com.fitfolio.app.ui.theme.Ember
 import com.fitfolio.app.ui.theme.Teal
@@ -176,8 +180,12 @@ fun GymScreen(modifier: Modifier = Modifier) {
     var skipped by remember { mutableStateOf(store.skippedDate() == today) }
     var answeredYes by remember { mutableStateOf(store.checkedInToday(today)) }
 
-    val status = remember(completions, skipped) { PlanEngine.statusFor(today, completions, skipped) }
-    val streak = remember(completions) { PlanEngine.streak(today, completions) }
+    val profile = remember { ProfileStore(context).load() }
+    val engine = remember(profile) { PlanEngine.forProfile(profile) }
+    val bodyWeight = remember { BcaStore(context).readings().lastOrNull()?.values?.get(BcaField.WEIGHT) }
+
+    val status = remember(completions, skipped) { engine.statusFor(today, completions, skipped) }
+    val streak = remember(completions) { engine.streak(today, completions) }
     val block = status.session.block
 
     // Built once per session so typing does not re-read storage or rebuild the list.
@@ -240,7 +248,9 @@ fun GymScreen(modifier: Modifier = Modifier) {
                 weekText = "Week ${block.weekNumber} of ${PlanEngine.MAX_WEEKS}",
                 blockText = "Block ${block.blockNumber}: ${block.focus.title}" +
                     if (block.isDeload) " (deload)" else "",
-                streak = streak
+                streak = streak,
+                name = profile?.name,
+                bodyWeightKg = bodyWeight
             )
         } }
 
@@ -377,7 +387,7 @@ private fun sessionIcon(type: SessionType): ImageVector = when (type) {
 }
 
 @Composable
-private fun HeaderCard(dateText: String, weekText: String, blockText: String, streak: Int) {
+private fun HeaderCard(dateText: String, weekText: String, blockText: String, streak: Int, name: String?, bodyWeightKg: Double?) {
     Box(
         Modifier
             .fillMaxWidth()
@@ -397,7 +407,7 @@ private fun HeaderCard(dateText: String, weekText: String, blockText: String, st
         }
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(dateText, color = Color.White.copy(alpha = 0.85f), style = MaterialTheme.typography.bodyMedium)
-            Text("Workout", color = Color.White, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+            Text(if (name.isNullOrBlank()) "Workout" else "Hi, ${name.trim().substringBefore(' ')}", color = Color.White, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
             Text("$weekText  |  $blockText", color = Color.White.copy(alpha = 0.9f), style = MaterialTheme.typography.bodyMedium)
             Spacer(Modifier.height(8.dp))
             Row(
@@ -415,6 +425,17 @@ private fun HeaderCard(dateText: String, weekText: String, blockText: String, st
                     fontWeight = FontWeight.SemiBold,
                     style = MaterialTheme.typography.titleSmall
                 )
+                if (bodyWeightKg != null) {
+                    Spacer(Modifier.width(14.dp))
+                    Icon(Icons.Filled.MonitorWeight, null, tint = Color.White, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        "${formatKg(bodyWeightKg)} kg",
+                        color = Color.White,
+                        fontWeight = FontWeight.SemiBold,
+                        style = MaterialTheme.typography.titleSmall
+                    )
+                }
             }
         }
     }

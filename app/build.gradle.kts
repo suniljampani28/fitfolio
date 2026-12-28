@@ -1,6 +1,13 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
+}
+
+val keystoreProps = Properties().apply {
+    val f = rootProject.file("keystore.properties")
+    if (f.exists()) f.inputStream().use { load(it) }
 }
 
 android {
@@ -13,16 +20,29 @@ android {
         applicationId = "com.fitfolio.app"
         minSdk = 28
         targetSdk = 37
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 2
+        versionName = "1.1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    signingConfigs {
+        if (!keystoreProps.isEmpty) {
+            create("release") {
+                storeFile = file(keystoreProps.getProperty("storeFile"))
+                storePassword = keystoreProps.getProperty("storePassword")
+                keyAlias = keystoreProps.getProperty("keyAlias")
+                keyPassword = keystoreProps.getProperty("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // Personal use: sign release with the debug key so the APK installs. Replace before publishing.
-            signingConfig = signingConfigs.getByName("debug")
+            // Uses the release key from keystore.properties (kept out of git). Falls back to the debug key
+            // on machines without it, so the project still builds after a fresh clone.
+            signingConfig = if (keystoreProps.isEmpty) signingConfigs.getByName("debug")
+            else signingConfigs.getByName("release")
             optimization {
                 // Standard whole-app R8. The template's experimental packageScope setting produced
                 // an IllegalAccessError crash at startup (kotlin.collections class made inaccessible).

@@ -41,6 +41,7 @@ import com.fitfolio.app.bca.BcaStore
 import com.fitfolio.app.gym.ExerciseInfo
 import com.fitfolio.app.gym.GymStore
 import com.fitfolio.app.gym.PlanEngine
+import com.fitfolio.app.profile.ProfileStore
 import com.fitfolio.app.ui.theme.Ember
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -61,8 +62,9 @@ fun AnalyticsScreen(modifier: Modifier = Modifier) {
         val gym = GymStore(context)
         AnalyticsData(gym.completions(), gym.history(), gym.allCompletionStats(), BcaStore(context).readings())
     }
-    val streak = remember(data) { PlanEngine.streak(today, data.completions) }
-    val longest = remember(data) { Analytics.longestStreak(data.completions) }
+    val engine = remember { PlanEngine.forProfile(ProfileStore(context).load()) }
+    val streak = remember(data) { engine.streak(today, data.completions) }
+    val longest = remember(data) { Analytics.longestStreak(data.completions, engine) }
     val avg = remember(data) { Analytics.overallCompletion(data.stats) }
     val muscleSets = remember(data) { Analytics.setsByMuscle(data.history, today) }
     val volume = remember(data) { Analytics.weeklyVolume(data.history, today, 8) }
@@ -89,7 +91,7 @@ fun AnalyticsScreen(modifier: Modifier = Modifier) {
                 }
             }
         }
-        item(key = "calendar") { CalendarCard(today, data.completions, data.stats) }
+        item(key = "calendar") { CalendarCard(today, data.completions, data.stats, engine) }
         item(key = "muscles") { MuscleCard(muscleSets) }
         item(key = "completion") {
             BarCard("Weekly completion", "Average % of planned sets logged", completion, Color(0xFF00BFA5)) { "${it.toInt()}%" }
@@ -141,7 +143,7 @@ private fun Tile(label: String, value: String, modifier: Modifier) {
 }
 
 @Composable
-private fun CalendarCard(today: LocalDate, completions: Map<LocalDate, Int>, stats: Map<LocalDate, Pair<Int, Int>>) {
+private fun CalendarCard(today: LocalDate, completions: Map<LocalDate, Int>, stats: Map<LocalDate, Pair<Int, Int>>, engine: PlanEngine) {
     val start = remember(today) { Analytics.weekStart(today).minusWeeks(4) }
     AppCard("Last 5 weeks", "Teal: trained. Blue: rest. Orange: missed.") {
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -154,7 +156,7 @@ private fun CalendarCard(today: LocalDate, completions: Map<LocalDate, Int>, sta
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     for (d in 0 until 7) {
                         val day = start.plusDays((w * 7 + d).toLong())
-                        val mark = Analytics.markFor(day, today, completions)
+                        val mark = Analytics.markFor(day, today, completions, engine)
                         val pct = stats[day]?.let { if (it.second > 0) it.first * 100 / it.second else null }
                         val color = when (mark) {
                             DayMark.TRAINED -> Color(0xFF00BFA5).copy(alpha = if (pct != null && pct < 60) 0.5f else 1f)

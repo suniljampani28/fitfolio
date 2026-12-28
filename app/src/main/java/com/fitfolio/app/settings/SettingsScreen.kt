@@ -29,6 +29,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.fitfolio.app.profile.ProfileForm
+import com.fitfolio.app.profile.ProfileStore
+import com.fitfolio.app.profile.WeakArea
 import com.fitfolio.app.reminders.Reminders
 import com.fitfolio.app.ui.theme.Ember
 import java.time.LocalDate
@@ -42,6 +45,9 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
     var hour by remember { mutableStateOf(settings.reminderHour) }
     var minute by remember { mutableStateOf(settings.reminderMinute) }
     var message by remember { mutableStateOf<String?>(null) }
+    val profileStore = remember { ProfileStore(context) }
+    var profile by remember { mutableStateOf(profileStore.load()) }
+    var editingProfile by remember { mutableStateOf(false) }
 
     fun enable() {
         settings.remindersEnabled = true
@@ -70,6 +76,21 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
         }
     }
 
+    if (editingProfile) {
+        ProfileForm(
+            initial = profile,
+            onSave = {
+                profileStore.save(it)
+                profile = it
+                editingProfile = false
+                message = "Profile saved. Your plan is updated."
+            },
+            onCancel = { editingProfile = false },
+            modifier = modifier
+        )
+        return
+    }
+
     LazyColumn(
         modifier = modifier.fillMaxWidth(),
         contentPadding = PaddingValues(16.dp),
@@ -77,6 +98,17 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
     ) {
         item {
             Text("Settings", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+        }
+        item {
+            val p = profile
+            SettingsCard(
+                "Profile and plan",
+                if (p == null) "Not set up yet." else
+                    "${p.name}  |  ${p.plan.daysPerWeek} days a week  |  ${p.plan.goal.label}  |  ${p.plan.experience.label}" +
+                        if (p.plan.weakArea != WeakArea.NONE) "  |  Focus: ${p.plan.weakArea.label}" else ""
+            ) {
+                OutlinedButton(onClick = { editingProfile = true }, shape = RoundedCornerShape(12.dp)) { Text("Edit") }
+            }
         }
         item {
             SettingsCard("Reminders", "A daily notification if you haven't trained, and when your 15-day body report is due.") {

@@ -6,7 +6,7 @@ import org.json.JSONObject
 
 /** Saves and restores all app data (not the gym photos) as one JSON file. */
 object Backup {
-    private val files = listOf("gym", "bca", "settings")
+    private val files = listOf("gym", "bca", "settings", "profile")
 
     fun export(context: Context, uri: Uri) {
         val root = JSONObject().put("app", "fitfolio").put("version", 1)
@@ -17,6 +17,7 @@ object Backup {
                     is String -> obj.put(k, JSONObject().put("t", "s").put("v", v))
                     is Boolean -> obj.put(k, JSONObject().put("t", "b").put("v", v))
                     is Int -> obj.put(k, JSONObject().put("t", "i").put("v", v))
+                    is Float -> obj.put(k, JSONObject().put("t", "f").put("v", v.toDouble()))
                 }
             }
             root.put(name, obj)
@@ -40,6 +41,7 @@ object Backup {
                     "s" -> edit.putString(k, e.getString("v"))
                     "b" -> edit.putBoolean(k, e.getBoolean("v"))
                     "i" -> edit.putInt(k, e.getInt("v"))
+                    "f" -> edit.putFloat(k, e.getDouble("v").toFloat())
                 }
             }
             edit.apply()

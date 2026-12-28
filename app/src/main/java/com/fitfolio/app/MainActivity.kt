@@ -23,7 +23,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import com.fitfolio.app.analytics.AnalyticsScreen
 import com.fitfolio.app.bca.BodyScreen
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import com.fitfolio.app.gym.GymScreen
+import com.fitfolio.app.profile.ProfileForm
+import com.fitfolio.app.profile.ProfileStore
 import com.fitfolio.app.settings.SettingsScreen
 import com.fitfolio.app.ui.theme.FitfolioTheme
 
@@ -33,6 +38,30 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             FitfolioTheme {
+                val profileStore = remember { ProfileStore(this) }
+                var hasProfile by remember { mutableStateOf(profileStore.load() != null) }
+                if (!hasProfile) {
+                    Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
+                        ProfileForm(
+                            initial = null,
+                            onSave = {
+                                profileStore.save(it)
+                                hasProfile = true
+                            },
+                            onCancel = null,
+                            modifier = Modifier.padding(innerPadding)
+                        )
+                    }
+                } else {
+                    MainTabs()
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MainTabs() {
                 var tab by rememberSaveable { mutableIntStateOf(0) }
                 Scaffold(
                     modifier = Modifier.fillMaxSize(),
@@ -73,7 +102,4 @@ class MainActivity : ComponentActivity() {
                         else -> SettingsScreen(m)
                     }
                 }
-            }
-        }
-    }
 }

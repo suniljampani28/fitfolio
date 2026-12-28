@@ -618,35 +618,98 @@ private fun RestTimerCard(onStart: (Int) -> Unit) {
 @Composable
 private fun TargetMuscleMap(muscle: String?) {
     val active = MaterialTheme.colorScheme.primary
-    val inactive = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.28f)
-    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Canvas(Modifier.width(76.dp).height(88.dp)) {
-            val sx = size.width / 76f
-            val sy = size.height / 88f
-            fun x(v: Float) = v * sx
-            fun y(v: Float) = v * sy
-            fun region(name: String) = if (muscle.equals(name, ignoreCase = true)) active else inactive
-            // Simplified front-facing anatomy silhouette; highlighted zones indicate the primary target.
-            drawCircle(inactive, radius = x(6f), center = Offset(x(38f), y(8f)))
-            drawRoundRect(inactive, Offset(x(29f), y(16f)), androidx.compose.ui.geometry.Size(x(18f), y(27f)), CornerRadius(x(7f)))
-            drawRoundRect(region("Chest"), Offset(x(29f), y(19f)), androidx.compose.ui.geometry.Size(x(18f), y(10f)), CornerRadius(x(4f)))
-            drawRoundRect(region("Core"), Offset(x(31f), y(30f)), androidx.compose.ui.geometry.Size(x(14f), y(12f)), CornerRadius(x(3f)))
-            drawLine(region("Shoulders"), Offset(x(30f), y(19f)), Offset(x(18f), y(23f)), x(7f), cap = StrokeCap.Round)
-            drawLine(region("Shoulders"), Offset(x(46f), y(19f)), Offset(x(58f), y(23f)), x(7f), cap = StrokeCap.Round)
-            drawLine(region("Biceps"), Offset(x(18f), y(23f)), Offset(x(14f), y(39f)), x(6f), cap = StrokeCap.Round)
-            drawLine(region("Biceps"), Offset(x(58f), y(23f)), Offset(x(62f), y(39f)), x(6f), cap = StrokeCap.Round)
-            drawLine(region("Triceps"), Offset(x(18f), y(23f)), Offset(x(14f), y(39f)), x(3f), cap = StrokeCap.Round)
-            drawLine(region("Triceps"), Offset(x(58f), y(23f)), Offset(x(62f), y(39f)), x(3f), cap = StrokeCap.Round)
-            drawLine(region("Quads"), Offset(x(33f), y(43f)), Offset(x(29f), y(67f)), x(9f), cap = StrokeCap.Round)
-            drawLine(region("Quads"), Offset(x(43f), y(43f)), Offset(x(47f), y(67f)), x(9f), cap = StrokeCap.Round)
-            drawLine(region("Hamstrings"), Offset(x(33f), y(43f)), Offset(x(29f), y(67f)), x(4f), cap = StrokeCap.Round)
-            drawLine(region("Hamstrings"), Offset(x(43f), y(43f)), Offset(x(47f), y(67f)), x(4f), cap = StrokeCap.Round)
-            drawLine(region("Glutes"), Offset(x(32f), y(43f)), Offset(x(44f), y(43f)), x(10f), cap = StrokeCap.Round)
-            drawLine(region("Calves"), Offset(x(29f), y(68f)), Offset(x(27f), y(83f)), x(6f), cap = StrokeCap.Round)
-            drawLine(region("Calves"), Offset(x(47f), y(68f)), Offset(x(49f), y(83f)), x(6f), cap = StrokeCap.Round)
-            drawLine(region("Back"), Offset(x(38f), y(19f)), Offset(x(38f), y(41f)), x(5f), cap = StrokeCap.Round)
+    val secondary = Color(0xFFFFB45E)
+    val base = Color(0xFF718096).copy(alpha = 0.58f)
+    val outline = Color(0xFFB8C4D4).copy(alpha = 0.68f)
+
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(5.dp)
+    ) {
+        Canvas(Modifier.width(164.dp).height(126.dp)) {
+            val sx = size.width / 164f
+            val sy = size.height / 126f
+            fun p(x: Float, y: Float) = Offset(x * sx, y * sy)
+            fun rect(x: Float, y: Float, w: Float, h: Float) =
+                androidx.compose.ui.geometry.Size(w * sx, h * sy)
+            fun target(name: String) = muscle.equals(name, ignoreCase = true)
+            fun fill(name: String, secondaryName: String? = null): Color =
+                when {
+                    target(name) -> active
+                    secondaryName != null && target(secondaryName) -> secondary
+                    else -> base
+                }
+            fun oval(name: String, x: Float, y: Float, w: Float, h: Float, color: Color = fill(name)) {
+                drawOval(color, p(x, y), rect(w, h))
+                drawOval(outline, p(x, y), rect(w, h), style = androidx.compose.ui.graphics.drawscope.Stroke(0.7f * sx))
+            }
+            fun limb(name: String, x1: Float, y1: Float, x2: Float, y2: Float, width: Float, color: Color = fill(name)) {
+                drawLine(color, p(x1, y1), p(x2, y2), width * sx, cap = StrokeCap.Round)
+                drawLine(outline, p(x1, y1), p(x2, y2), 0.8f * sx, cap = StrokeCap.Round)
+            }
+
+            // FRONT: separate deltoids, pectorals, abdominal wall, quadriceps and calves.
+            drawCircle(base, 6.2f * sx, p(40f, 10f))
+            drawRoundRect(base, p(32f, 18f), rect(16f, 25f), CornerRadius(6f * sx))
+            oval("Shoulders", 25f, 19f, 8f, 9f)
+            oval("Shoulders", 47f, 19f, 8f, 9f)
+            oval("Chest", 32f, 21f, 7.5f, 8f)
+            oval("Chest", 40.5f, 21f, 7.5f, 8f)
+            oval("Core", 34f, 30f, 5.5f, 11f)
+            oval("Core", 40.5f, 30f, 5.5f, 11f)
+            limb("Biceps", 27f, 25f, 22f, 42f, 5.5f)
+            limb("Biceps", 53f, 25f, 58f, 42f, 5.5f)
+            limb("Triceps", 28f, 25f, 23f, 42f, 2.8f)
+            limb("Triceps", 52f, 25f, 57f, 42f, 2.8f)
+            limb("Quads", 35f, 44f, 32f, 75f, 8f)
+            limb("Quads", 45f, 44f, 48f, 75f, 8f)
+            oval("Quads", 29f, 51f, 6f, 17f)
+            oval("Quads", 45f, 51f, 6f, 17f)
+            limb("Calves", 32f, 79f, 30f, 105f, 5.5f)
+            limb("Calves", 48f, 79f, 50f, 105f, 5.5f)
+
+            // BACK: lats, upper back, triceps, glutes, hamstrings and calves.
+            drawCircle(base, 6.2f * sx, p(124f, 10f))
+            drawRoundRect(base, p(116f, 18f), rect(16f, 25f), CornerRadius(6f * sx))
+            oval("Back", 109f, 20f, 7f, 14f)
+            oval("Back", 132f, 20f, 7f, 14f)
+            oval("Back", 117f, 20f, 6.5f, 17f)
+            oval("Back", 124.5f, 20f, 6.5f, 17f)
+            limb("Triceps", 111f, 25f, 106f, 43f, 5.5f)
+            limb("Triceps", 133f, 25f, 138f, 43f, 5.5f)
+            oval("Glutes", 115f, 43f, 8f, 10f)
+            oval("Glutes", 125f, 43f, 8f, 10f)
+            limb("Hamstrings", 119f, 53f, 117f, 77f, 7.5f)
+            limb("Hamstrings", 129f, 53f, 131f, 77f, 7.5f)
+            oval("Hamstrings", 114f, 58f, 6f, 16f)
+            oval("Hamstrings", 126f, 58f, 6f, 16f)
+            limb("Calves", 117f, 81f, 115f, 105f, 5.5f)
+            limb("Calves", 131f, 81f, 133f, 105f, 5.5f)
+
+            // Neutral joints and feet keep the two silhouettes visually readable.
+            listOf(30f to 108f, 50f to 108f, 115f to 108f, 133f to 108f).forEach { (x, y) ->
+                drawCircle(outline, 2.2f * sx, p(x, y))
+            }
+            limb("none", 30f, 108f, 27f, 115f, 3f, base)
+            limb("none", 50f, 108f, 53f, 115f, 3f, base)
+            limb("none", 115f, 108f, 112f, 115f, 3f, base)
+            limb("none", 133f, 108f, 136f, 115f, 3f, base)
         }
-        Text(muscle ?: "Full body", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary, maxLines = 1)
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceEvenly,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text("FRONT", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("BACK", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Text(
+            muscle ?: "Full body",
+            style = MaterialTheme.typography.labelMedium,
+            color = active,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1
+        )
     }
 }
 

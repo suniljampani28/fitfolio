@@ -120,7 +120,7 @@ object Backup {
         is Set<*> -> {
             require(value.all { it is String }) { "Only string preference sets are supported" }
             val array = JSONArray()
-            value.filterIsInstance<String>().sorted().forEach(array::put)
+            value.filterIsInstance<String>().sorted().forEach { array.put(it) }
             JSONObject().put("t", "ss").put("v", array)
         }
         else -> throw IllegalArgumentException("Unsupported preference value type: ${value?.javaClass?.name}")
@@ -133,7 +133,7 @@ object Backup {
             when (type) {
                 "s" -> value as? String ?: error("expected text")
                 "b" -> value as? Boolean ?: error("expected boolean")
-                "i" -> (value as? Number)?.toInt() ?: error("expected integer")
+                "i" -> (value as? Number)?.let { number ->\n                    val parsed = number.toLong()\n                    require(number.toDouble() == parsed.toDouble() && parsed in Int.MIN_VALUE..Int.MAX_VALUE) { "expected integer" }\n                    parsed.toInt()\n                } ?: error("expected integer")
                 "f" -> {
                     val number = (value as? Number)?.toFloat() ?: error("expected decimal")
                     require(number.isFinite()) { "non-finite decimal" }
@@ -141,7 +141,7 @@ object Backup {
                 }
                 "l" -> {
                     require(version >= 2) { "long values require backup version 2" }
-                    (value as? Number)?.toLong() ?: error("expected long")
+                    (value as? Number)?.let { number ->\n                        val parsed = number.toLong()\n                        require(number.toDouble() == parsed.toDouble()) { "expected long" }\n                        parsed\n                    } ?: error("expected long")
                 }
                 "ss" -> {
                     require(version >= 2) { "string sets require backup version 2" }
@@ -164,7 +164,7 @@ object Backup {
             is Int -> editor.putInt(key, value)
             is Long -> editor.putLong(key, value)
             is Float -> editor.putFloat(key, value)
-            is Set<*> -> editor.putStringSet(key, value.filterIsInstance<String>().toSet())
+            is Set<*> -> editor.putStringSet(key, value.filterIsInstance<String>().toMutableSet())
             else -> error("Unsupported preference value type")
         }
     }

@@ -23,7 +23,7 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for current boundaries, data ha
 
 - Android Studio compatible with the Android Gradle Plugin and Gradle versions declared in this repository.
 - JDK 25 (the Gradle wrapper/toolchain configuration in this repository uses Java 25).
-- Android SDK platform 37 and the SDK build tools required by the Android Gradle Plugin.
+- Android SDK platform 36 and the SDK build tools required by the Android Gradle Plugin.
 - An Android device or emulator running API 28 or newer.
 
 ## Build and test

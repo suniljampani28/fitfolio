@@ -211,7 +211,7 @@ fun GymScreen(modifier: Modifier = Modifier) {
         DayKind.DONE, DayKind.TRAINING -> if (shownTotal == 0) 0f else shownDone.toFloat() / shownTotal
         else -> 0f
     }
-    val sessionOpen = status.kind == DayKind.TRAINING && answeredYes
+    val sessionOpen = status.kind == DayKind.TRAINING && answeredYes && selectedLocation != null
 
     // Save inputs a moment after the user stops typing.
     LaunchedEffect(exerciseStates, sessionOpen) {

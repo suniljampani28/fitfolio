@@ -632,6 +632,9 @@ private fun TargetMuscleMap(muscle: String?) {
             )
         } else {
         Canvas(Modifier.width(164.dp).height(126.dp)) {
+            val secondary = Color(0xFFFFB45E)
+            val base = Color(0xFF718096).copy(alpha = 0.58f)
+            val outline = Color(0xFFB8C4D4).copy(alpha = 0.68f)
             val sx = size.width / 164f
             val sy = size.height / 126f
             fun p(x: Float, y: Float) = Offset(x * sx, y * sy)

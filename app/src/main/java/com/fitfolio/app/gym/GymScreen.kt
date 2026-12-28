@@ -616,6 +616,41 @@ private fun RestTimerCard(onStart: (Int) -> Unit) {
 
 
 @Composable
+private fun TargetMuscleMap(muscle: String?) {
+    val active = MaterialTheme.colorScheme.primary
+    val inactive = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.28f)
+    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Canvas(Modifier.width(76.dp).height(88.dp)) {
+            val sx = size.width / 76f
+            val sy = size.height / 88f
+            fun x(v: Float) = v * sx
+            fun y(v: Float) = v * sy
+            fun region(name: String) = if (muscle.equals(name, ignoreCase = true)) active else inactive
+            // Simplified front-facing anatomy silhouette; highlighted zones indicate the primary target.
+            drawCircle(inactive, radius = x(6f), center = Offset(x(38f), y(8f)))
+            drawRoundRect(inactive, Offset(x(29f), y(16f)), androidx.compose.ui.geometry.Size(x(18f), y(27f)), CornerRadius(x(7f)))
+            drawRoundRect(region("Chest"), Offset(x(29f), y(19f)), androidx.compose.ui.geometry.Size(x(18f), y(10f)), CornerRadius(x(4f)))
+            drawRoundRect(region("Core"), Offset(x(31f), y(30f)), androidx.compose.ui.geometry.Size(x(14f), y(12f)), CornerRadius(x(3f)))
+            drawLine(region("Shoulders"), Offset(x(30f), y(19f)), Offset(x(18f), y(23f)), x(7f), cap = StrokeCap.Round)
+            drawLine(region("Shoulders"), Offset(x(46f), y(19f)), Offset(x(58f), y(23f)), x(7f), cap = StrokeCap.Round)
+            drawLine(region("Biceps"), Offset(x(18f), y(23f)), Offset(x(14f), y(39f)), x(6f), cap = StrokeCap.Round)
+            drawLine(region("Biceps"), Offset(x(58f), y(23f)), Offset(x(62f), y(39f)), x(6f), cap = StrokeCap.Round)
+            drawLine(region("Triceps"), Offset(x(18f), y(23f)), Offset(x(14f), y(39f)), x(3f), cap = StrokeCap.Round)
+            drawLine(region("Triceps"), Offset(x(58f), y(23f)), Offset(x(62f), y(39f)), x(3f), cap = StrokeCap.Round)
+            drawLine(region("Quads"), Offset(x(33f), y(43f)), Offset(x(29f), y(67f)), x(9f), cap = StrokeCap.Round)
+            drawLine(region("Quads"), Offset(x(43f), y(43f)), Offset(x(47f), y(67f)), x(9f), cap = StrokeCap.Round)
+            drawLine(region("Hamstrings"), Offset(x(33f), y(43f)), Offset(x(29f), y(67f)), x(4f), cap = StrokeCap.Round)
+            drawLine(region("Hamstrings"), Offset(x(43f), y(43f)), Offset(x(47f), y(67f)), x(4f), cap = StrokeCap.Round)
+            drawLine(region("Glutes"), Offset(x(32f), y(43f)), Offset(x(44f), y(43f)), x(10f), cap = StrokeCap.Round)
+            drawLine(region("Calves"), Offset(x(29f), y(68f)), Offset(x(27f), y(83f)), x(6f), cap = StrokeCap.Round)
+            drawLine(region("Calves"), Offset(x(47f), y(68f)), Offset(x(49f), y(83f)), x(6f), cap = StrokeCap.Round)
+            drawLine(region("Back"), Offset(x(38f), y(19f)), Offset(x(38f), y(41f)), x(5f), cap = StrokeCap.Round)
+        }
+        Text(muscle ?: "Full body", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary, maxLines = 1)
+    }
+}
+
+@Composable
 private fun ExerciseHeader(state: ExerciseState) {
     val ex = state.planned
     val allDone = state.doneCount == ex.sets
@@ -663,6 +698,7 @@ private fun ExerciseHeader(state: ExerciseState) {
                         )
                     }
                 }
+                TargetMuscleMap(ExerciseInfo.muscleOf(state.name))
                 if (allDone) {
                     Icon(Icons.Filled.CheckCircle, null, tint = MaterialTheme.colorScheme.primary)
                 }

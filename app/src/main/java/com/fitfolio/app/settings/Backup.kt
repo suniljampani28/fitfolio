@@ -28,7 +28,7 @@ object Backup {
             val values = JSONObject()
             for ((key, value) in context.getSharedPreferences(name, Context.MODE_PRIVATE).all) {
                 require(key.isNotBlank()) { "Invalid empty preference key in $name" }
-                values.put(key, encode(value))
+                values.put(key, encode(value ?: throw IllegalArgumentException("Null preference value at $name.$key")))
             }
             root.put(name, values)
         }
@@ -133,7 +133,11 @@ object Backup {
             when (type) {
                 "s" -> value as? String ?: error("expected text")
                 "b" -> value as? Boolean ?: error("expected boolean")
-                "i" -> (value as? Number)?.let { number ->\n                    val parsed = number.toLong()\n                    require(number.toDouble() == parsed.toDouble() && parsed >= Int.MIN_VALUE.toLong() && parsed <= Int.MAX_VALUE.toLong()) { "expected integer" }\n                    parsed.toInt()\n                } ?: error("expected integer")
+                "i" -> (value as? Number)?.let { number ->
+                    val parsed = number.toLong()
+                    require(number.toDouble() == parsed.toDouble() && parsed >= Int.MIN_VALUE.toLong() && parsed <= Int.MAX_VALUE.toLong()) { "expected integer" }
+                    parsed.toInt()
+                } ?: error("expected integer")
                 "f" -> {
                     val number = (value as? Number)?.toFloat() ?: error("expected decimal")
                     require(number.isFinite()) { "non-finite decimal" }
@@ -141,7 +145,11 @@ object Backup {
                 }
                 "l" -> {
                     require(version >= 2) { "long values require backup version 2" }
-                    (value as? Number)?.let { number ->\n                        val parsed = number.toLong()\n                        require(number.toDouble() == parsed.toDouble()) { "expected long" }\n                        parsed\n                    } ?: error("expected long")
+                    (value as? Number)?.let { number ->
+                        val parsed = number.toLong()
+                        require(number.toDouble() == parsed.toDouble()) { "expected long" }
+                        parsed
+                    } ?: error("expected long")
                 }
                 "ss" -> {
                     require(version >= 2) { "string sets require backup version 2" }

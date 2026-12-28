@@ -5,7 +5,7 @@ on:
   push:
     branches: [main, engineering-foundation, 'fix/**']
   pull_request:
-    branches: [main]
+    branches: [main, engineering-foundation]
 
 permissions:
   contents: read

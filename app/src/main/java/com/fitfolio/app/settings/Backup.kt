@@ -85,10 +85,10 @@ object Backup {
             restored[name] = values
         }
 
-        val snapshots = files.associateWith { name ->
-            context.getSharedPreferences(name, Context.MODE_PRIVATE).all.mapValues { (_, value) ->
-                if (value is Set<*>) value.toSet() else value
-            }
+        val snapshots: Map<String, Map<String, Any>> = files.associateWith { name ->
+            context.getSharedPreferences(name, Context.MODE_PRIVATE).all.mapNotNull { (key, value) ->
+                value?.let { key to if (it is Set<*>) it.toSet() else it }
+            }.toMap()
         }
 
         try {

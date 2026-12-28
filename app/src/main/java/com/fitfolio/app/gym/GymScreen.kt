@@ -182,18 +182,22 @@ fun GymScreen(modifier: Modifier = Modifier) {
     var completions by remember { mutableStateOf(store.completions()) }
     var skipped by remember { mutableStateOf(store.skippedDate() == today) }
     var answeredYes by remember { mutableStateOf(store.checkedInToday(today)) }
+    var selectedLocation by remember { mutableStateOf(store.workoutLocation(today)) }
 
     val profile = remember { ProfileStore(context).load() }
     val engine = remember(profile) { PlanEngine.forProfile(profile) }
     val bodyWeight = remember { BcaStore(context).readings().lastOrNull()?.values?.get(BcaField.WEIGHT) }
 
     val status = remember(completions, skipped) { engine.statusFor(today, completions, skipped) }
+    val sessionPlan = remember(status, selectedLocation) {
+        if (selectedLocation == WorkoutLocation.HOME) HomeWorkoutAdapter.adapt(status.session) else status.session
+    }
     val streak = remember(completions) { engine.streak(today, completions) }
     val block = status.session.block
 
     // Built once per session so typing does not re-read storage or rebuild the list.
-    val exerciseStates = remember(status.sessionNumber, status.kind) {
-        val states = status.session.exercises.map { ExerciseState(it, store) }
+    val exerciseStates = remember(status.sessionNumber, status.kind, selectedLocation) {
+        val states = sessionPlan.exercises.map { ExerciseState(it, store) }
         if (status.kind == DayKind.TRAINING) restoreDraft(store.loadDraft(today), states)
         states
     }
@@ -207,7 +211,7 @@ fun GymScreen(modifier: Modifier = Modifier) {
         DayKind.DONE, DayKind.TRAINING -> if (shownTotal == 0) 0f else shownDone.toFloat() / shownTotal
         else -> 0f
     }
-    val sessionOpen = status.kind == DayKind.TRAINING && answeredYes
+    val sessionOpen = status.kind == DayKind.TRAINING && answeredYes && selectedLocation != null
 
     // Save inputs a moment after the user stops typing.
     LaunchedEffect(exerciseStates, sessionOpen) {
@@ -280,7 +284,8 @@ fun GymScreen(modifier: Modifier = Modifier) {
                                     onClick = {
                                         // Reopens today's session with the logged sets filled in.
                                         store.deleteDay(today)
-                                        store.setCheckedIn(today)
+                                        store.setWorkoutLocation(today, selectedLocation ?: WorkoutLocation.GYM)
+                                        selectedLocation = selectedLocation ?: WorkoutLocation.GYM
                                         answeredYes = true
                                         completions = store.completions()
                                     },
@@ -297,7 +302,7 @@ fun GymScreen(modifier: Modifier = Modifier) {
                                         val stats = store.completionStats(today)
                                         WorkoutText.share(
                                             context,
-                                            WorkoutText.summary(today, status.session.type.title, sets, stats?.first, stats?.second)
+                                            WorkoutText.summary(today, sessionPlan.type.title, sets, stats?.first, stats?.second)
                                         )
                                     },
                                     shape = RoundedCornerShape(14.dp),
@@ -317,37 +322,52 @@ fun GymScreen(modifier: Modifier = Modifier) {
                             }) { Text("I went after all") }
                         }
                         DayKind.TRAINING -> {
-                            StatusRow(sessionIcon(status.session.type), "Today: ${status.session.type.title}", null)
-                            if (!answeredYes) {
-                                Text("Did you go to the gym today?", style = MaterialTheme.typography.bodyLarge)
+                            StatusRow(sessionIcon(sessionPlan.type), "Today: ${sessionPlan.type.title}", null)
+                            if (!answeredYes || selectedLocation == null) {
+                                Text("Where are you training today?", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
+                                Text("Choose your location. Home workouts use bodyweight only—no equipment.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                     Button(
                                         onClick = {
-                                            store.setCheckedIn(today)
+                                            store.setWorkoutLocation(today, WorkoutLocation.GYM)
+                                            selectedLocation = WorkoutLocation.GYM
                                             answeredYes = true
                                         },
                                         shape = RoundedCornerShape(14.dp),
                                         modifier = Modifier.weight(1f)
                                     ) {
-                                        Icon(Icons.Filled.Check, null, Modifier.size(18.dp))
+                                        Icon(Icons.Filled.FitnessCenter, null, Modifier.size(18.dp))
                                         Spacer(Modifier.width(6.dp))
-                                        Text("Yes")
+                                        Text("Gym")
                                     }
-                                    OutlinedButton(
+                                    Button(
                                         onClick = {
-                                            store.setSkipped(today)
-                                            skipped = true
+                                            store.setWorkoutLocation(today, WorkoutLocation.HOME)
+                                            selectedLocation = WorkoutLocation.HOME
+                                            answeredYes = true
                                         },
                                         shape = RoundedCornerShape(14.dp),
                                         modifier = Modifier.weight(1f)
                                     ) {
-                                        Icon(Icons.Filled.Close, null, Modifier.size(18.dp))
+                                        Icon(Icons.Filled.DirectionsRun, null, Modifier.size(18.dp))
                                         Spacer(Modifier.width(6.dp))
-                                        Text("No")
+                                        Text("Home")
                                     }
                                 }
+                                OutlinedButton(
+                                    onClick = {
+                                        store.setSkipped(today)
+                                        skipped = true
+                                    },
+                                    shape = RoundedCornerShape(14.dp),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Icon(Icons.Filled.Close, null, Modifier.size(18.dp))
+                                    Spacer(Modifier.width(6.dp))
+                                    Text("Not training today")
+                                }
                             } else {
-                                Text("Checked in. Log your sets below.", color = MaterialTheme.colorScheme.primary)
+                                Text("Location today: " + if (selectedLocation == WorkoutLocation.HOME) "Home · Bodyweight only" else "Gym", color = MaterialTheme.colorScheme.primary)
                             }
                         }
                     }
@@ -357,7 +377,7 @@ fun GymScreen(modifier: Modifier = Modifier) {
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            status.session.type.muscles.forEach { MuscleChip(it) }
+                            sessionPlan.type.muscles.forEach { MuscleChip(it) }
                         }
                     }
                 }
@@ -616,6 +636,30 @@ private fun RestTimerCard(onStart: (Int) -> Unit) {
 
 
 @Composable
+private fun TargetMuscleMap(muscle: String?) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 8.dp),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            "TARGET MUSCLE",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Spacer(Modifier.width(8.dp))
+        Text(
+            muscle ?: "Full body",
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.primary,
+            fontWeight = FontWeight.Bold
+        )
+    }
+}
+
+@Composable
 private fun ExerciseHeader(state: ExerciseState) {
     val ex = state.planned
     val allDone = state.doneCount == ex.sets
@@ -625,27 +669,42 @@ private fun ExerciseHeader(state: ExerciseState) {
     var menu by remember { mutableStateOf(false) }
     var showCues by remember { mutableStateOf(false) }
     val cues = remember(state.name) { ExerciseCues.forExercise(state.name) }
+
     Box(
         Modifier
             .fillMaxWidth()
             .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp))
             .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 8.dp)
     ) {
-        Column {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            // Keep exercise details full-width. The illustration and actions sit below,
+            // so narrow screens cannot squeeze the title into one character per line.
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.Top,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
                 val icon = when (ex.log) {
                     LogKind.TIMED -> Icons.Filled.Timer
                     LogKind.CHECK -> Icons.Filled.DirectionsRun
                     else -> Icons.Filled.FitnessCenter
                 }
                 Icon(icon, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
-                Spacer(Modifier.width(10.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(state.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    Text(
+                        state.name,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 2
+                    )
                     Text(
                         "${ex.sets} x ${ex.reps}" + if (ex.note.isNotEmpty()) "  |  ${ex.note}" else "",
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 2
                     )
                     state.last?.let {
                         Text(
@@ -663,41 +722,52 @@ private fun ExerciseHeader(state: ExerciseState) {
                         )
                     }
                 }
-                if (allDone) {
-                    Icon(Icons.Filled.CheckCircle, null, tint = MaterialTheme.colorScheme.primary)
-                }
-                if (cues.isNotEmpty()) {
-                    IconButton(onClick = { showCues = !showCues }) {
-                        Icon(
-                            Icons.Filled.Info,
-                            contentDescription = "How to do it",
-                            tint = if (showCues) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+            }
+
+            if (allDone || cues.isNotEmpty() || alternatives.isNotEmpty()) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    if (allDone) {
+                        Icon(Icons.Filled.CheckCircle, null, tint = MaterialTheme.colorScheme.primary)
                     }
-                }
-                if (alternatives.isNotEmpty()) {
-                    Box {
-                        IconButton(onClick = { menu = true }) {
-                            Icon(Icons.Filled.SwapHoriz, contentDescription = "Swap exercise")
+                    if (cues.isNotEmpty()) {
+                        IconButton(onClick = { showCues = !showCues }) {
+                            Icon(
+                                Icons.Filled.Info,
+                                contentDescription = "How to do it",
+                                tint = if (showCues) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         }
-                        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                            (listOf(ex.name) + alternatives).filter { it != state.name }.forEach { option ->
-                                DropdownMenuItem(
-                                    text = { Text(option) },
-                                    onClick = {
-                                        state.swap(option)
-                                        menu = false
-                                    }
-                                )
+                    }
+                    if (alternatives.isNotEmpty()) {
+                        Box {
+                            IconButton(onClick = { menu = true }) {
+                                Icon(Icons.Filled.SwapHoriz, contentDescription = "Swap exercise")
+                            }
+                            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                                (listOf(ex.name) + alternatives).filter { it != state.name }.forEach { option ->
+                                    DropdownMenuItem(
+                                        text = { Text(option) },
+                                        onClick = {
+                                            state.swap(option)
+                                            menu = false
+                                        }
+                                    )
+                                }
                             }
                         }
                     }
                 }
             }
+
+            TargetMuscleMap(ExerciseInfo.muscleOf(state.name))
+
             if (showCues) {
                 Column(
                     Modifier
-                        .padding(top = 6.dp)
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(12.dp))
                         .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f))
@@ -705,7 +775,7 @@ private fun ExerciseHeader(state: ExerciseState) {
                     verticalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
                     cues.forEach {
-                        Text("•  $it", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurface)
+                        Text("•  ${it}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurface)
                     }
                 }
             }

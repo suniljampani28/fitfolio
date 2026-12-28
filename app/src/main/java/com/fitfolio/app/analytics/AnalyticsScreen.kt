@@ -257,7 +257,16 @@ private fun Tile(label: String, value: String, modifier: Modifier) {
 @Composable
 private fun CalendarCard(today: LocalDate, completions: Map<LocalDate, Int>, stats: Map<LocalDate, Pair<Int, Int>>, engine: PlanEngine) {
     val start = remember(today) { Analytics.weekStart(today).minusWeeks(4) }
-    AppCard("Last 5 weeks", "Teal: trained. Blue: rest. Orange: missed.") {
+    AppCard("Last 5 weeks", "Training consistency by day") {
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            CalendarLegend(Color(0xFF00BFA5), "Trained")
+            CalendarLegend(Color(0xFF5C7CFA).copy(alpha = 0.6f), "Rest")
+            CalendarLegend(Ember.copy(alpha = 0.7f), "Missed")
+        }
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(Modifier.fillMaxWidth()) {
                 listOf("M", "T", "W", "T", "F", "S", "S").forEach {
@@ -292,6 +301,14 @@ private fun CalendarCard(today: LocalDate, completions: Map<LocalDate, Int>, sta
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun CalendarLegend(color: Color, label: String) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+        Box(Modifier.size(9.dp).clip(CircleShape).background(color))
+        Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 

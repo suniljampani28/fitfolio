@@ -3,7 +3,6 @@ package com.fitfolio.app.gym
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
-import android.graphics.BitmapFactory
 import androidx.compose.runtime.collectAsState
 import androidx.core.content.ContextCompat
 import com.fitfolio.app.timer.RestTimer
@@ -11,7 +10,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -81,7 +79,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
@@ -621,24 +618,10 @@ private fun RestTimerCard(onStart: (Int) -> Unit) {
 @Composable
 private fun TargetMuscleMap(muscle: String?) {
     val active = MaterialTheme.colorScheme.primary
-    // Decode the optional WebP defensively; a resource decoding mismatch must not crash the workout screen.
-    val context = LocalContext.current
-    val quadImage = remember(context) {
-        runCatching {
-            BitmapFactory.decodeResource(context.resources, com.fitfolio.app.R.drawable.muscle_quads)?.asImageBitmap()
-        }.getOrNull()
-    }
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(5.dp)
     ) {
-        if (muscle.equals("Quads", ignoreCase = true) && quadImage != null) {
-            Image(
-                bitmap = quadImage,
-                contentDescription = "Front and rear anatomical muscle illustration with quadriceps highlighted in red",
-                modifier = Modifier.width(190.dp).height(174.dp)
-            )
-        } else {
         Canvas(Modifier.width(164.dp).height(126.dp)) {
             val secondary = Color(0xFFFFB45E)
             val base = Color(0xFF718096).copy(alpha = 0.58f)
@@ -711,7 +694,6 @@ private fun TargetMuscleMap(muscle: String?) {
             limb("none", 115f, 108f, 112f, 115f, 3f, base)
             limb("none", 133f, 108f, 136f, 115f, 3f, base)
         }
-        }
         Row(
             Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceEvenly,
@@ -739,27 +721,42 @@ private fun ExerciseHeader(state: ExerciseState) {
     var menu by remember { mutableStateOf(false) }
     var showCues by remember { mutableStateOf(false) }
     val cues = remember(state.name) { ExerciseCues.forExercise(state.name) }
+
     Box(
         Modifier
             .fillMaxWidth()
             .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp))
             .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 8.dp)
     ) {
-        Column {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            // Keep exercise details full-width. The illustration and actions sit below,
+            // so narrow screens cannot squeeze the title into one character per line.
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.Top,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
                 val icon = when (ex.log) {
                     LogKind.TIMED -> Icons.Filled.Timer
                     LogKind.CHECK -> Icons.Filled.DirectionsRun
                     else -> Icons.Filled.FitnessCenter
                 }
                 Icon(icon, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
-                Spacer(Modifier.width(10.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(state.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    Text(
+                        state.name,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 2
+                    )
                     Text(
                         "${ex.sets} x ${ex.reps}" + if (ex.note.isNotEmpty()) "  |  ${ex.note}" else "",
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 2
                     )
                     state.last?.let {
                         Text(
@@ -777,42 +774,52 @@ private fun ExerciseHeader(state: ExerciseState) {
                         )
                     }
                 }
-                TargetMuscleMap(ExerciseInfo.muscleOf(state.name))
-                if (allDone) {
-                    Icon(Icons.Filled.CheckCircle, null, tint = MaterialTheme.colorScheme.primary)
-                }
-                if (cues.isNotEmpty()) {
-                    IconButton(onClick = { showCues = !showCues }) {
-                        Icon(
-                            Icons.Filled.Info,
-                            contentDescription = "How to do it",
-                            tint = if (showCues) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+            }
+
+            if (allDone || cues.isNotEmpty() || alternatives.isNotEmpty()) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    if (allDone) {
+                        Icon(Icons.Filled.CheckCircle, null, tint = MaterialTheme.colorScheme.primary)
                     }
-                }
-                if (alternatives.isNotEmpty()) {
-                    Box {
-                        IconButton(onClick = { menu = true }) {
-                            Icon(Icons.Filled.SwapHoriz, contentDescription = "Swap exercise")
+                    if (cues.isNotEmpty()) {
+                        IconButton(onClick = { showCues = !showCues }) {
+                            Icon(
+                                Icons.Filled.Info,
+                                contentDescription = "How to do it",
+                                tint = if (showCues) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         }
-                        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                            (listOf(ex.name) + alternatives).filter { it != state.name }.forEach { option ->
-                                DropdownMenuItem(
-                                    text = { Text(option) },
-                                    onClick = {
-                                        state.swap(option)
-                                        menu = false
-                                    }
-                                )
+                    }
+                    if (alternatives.isNotEmpty()) {
+                        Box {
+                            IconButton(onClick = { menu = true }) {
+                                Icon(Icons.Filled.SwapHoriz, contentDescription = "Swap exercise")
+                            }
+                            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                                (listOf(ex.name) + alternatives).filter { it != state.name }.forEach { option ->
+                                    DropdownMenuItem(
+                                        text = { Text(option) },
+                                        onClick = {
+                                            state.swap(option)
+                                            menu = false
+                                        }
+                                    )
+                                }
                             }
                         }
                     }
                 }
             }
+
+            TargetMuscleMap(ExerciseInfo.muscleOf(state.name))
+
             if (showCues) {
                 Column(
                     Modifier
-                        .padding(top = 6.dp)
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(12.dp))
                         .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f))
@@ -820,7 +827,7 @@ private fun ExerciseHeader(state: ExerciseState) {
                     verticalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
                     cues.forEach {
-                        Text("•  $it", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurface)
+                        Text("•  ${it}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurface)
                     }
                 }
             }

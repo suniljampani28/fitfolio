@@ -48,6 +48,7 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
     val profileStore = remember { ProfileStore(context) }
     var profile by remember { mutableStateOf(profileStore.load()) }
     var editingProfile by remember { mutableStateOf(false) }
+    var confirmRestore by remember { mutableStateOf(false) }
 
     fun enable() {
         settings.remindersEnabled = true
@@ -152,7 +153,7 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
                         modifier = Modifier.weight(1f)
                     ) { Text("Save backup") }
                     OutlinedButton(
-                        onClick = { import.launch(arrayOf("application/json", "text/plain", "*/*")) },
+                        onClick = { confirmRestore = true },
                         shape = RoundedCornerShape(12.dp),
                         modifier = Modifier.weight(1f)
                     ) { Text("Restore") }
@@ -167,7 +168,28 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
         item {
             SettingsCard("Watch data", "Garmin Connect writes to Health Connect after each sync. The Workout tab shows today's data once you allow access there.") {}
         }
-        message?.let { m ->
+        if (confirmRestore) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { confirmRestore = false },
+            title = { Text("Replace this phone's data?") },
+            text = {
+                Text("Restoring a backup replaces your current workouts, body reports, profile and settings. Export a backup first if you may need the current data.")
+            },
+            confirmButton = {
+                androidx.compose.material3.TextButton(onClick = {
+                    confirmRestore = false
+                    import.launch(arrayOf("application/json", "text/plain", "*/*"))
+                }) { Text("Choose backup") }
+            },
+            dismissButton = {
+                androidx.compose.material3.TextButton(onClick = { confirmRestore = false }) {
+                    Text("Cancel")
+                }
+            }
+        )
+    }
+
+    message?.let { m ->
             item { Text(m, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary) }
         }
     }

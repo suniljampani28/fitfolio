@@ -182,18 +182,22 @@ fun GymScreen(modifier: Modifier = Modifier) {
     var completions by remember { mutableStateOf(store.completions()) }
     var skipped by remember { mutableStateOf(store.skippedDate() == today) }
     var answeredYes by remember { mutableStateOf(store.checkedInToday(today)) }
+    var selectedLocation by remember { mutableStateOf(store.workoutLocation(today)) }
 
     val profile = remember { ProfileStore(context).load() }
     val engine = remember(profile) { PlanEngine.forProfile(profile) }
     val bodyWeight = remember { BcaStore(context).readings().lastOrNull()?.values?.get(BcaField.WEIGHT) }
 
     val status = remember(completions, skipped) { engine.statusFor(today, completions, skipped) }
+    val sessionPlan = remember(status, selectedLocation) {
+        if (selectedLocation == WorkoutLocation.HOME) HomeWorkoutAdapter.adapt(status.session) else status.session
+    }
     val streak = remember(completions) { engine.streak(today, completions) }
     val block = status.session.block
 
     // Built once per session so typing does not re-read storage or rebuild the list.
-    val exerciseStates = remember(status.sessionNumber, status.kind) {
-        val states = status.session.exercises.map { ExerciseState(it, store) }
+    val exerciseStates = remember(status.sessionNumber, status.kind, selectedLocation) {
+        val states = sessionPlan.exercises.map { ExerciseState(it, store) }
         if (status.kind == DayKind.TRAINING) restoreDraft(store.loadDraft(today), states)
         states
     }
@@ -280,7 +284,8 @@ fun GymScreen(modifier: Modifier = Modifier) {
                                     onClick = {
                                         // Reopens today's session with the logged sets filled in.
                                         store.deleteDay(today)
-                                        store.setCheckedIn(today)
+                                        store.setWorkoutLocation(today, selectedLocation ?: WorkoutLocation.GYM)
+                                        selectedLocation = selectedLocation ?: WorkoutLocation.GYM
                                         answeredYes = true
                                         completions = store.completions()
                                     },
@@ -297,7 +302,7 @@ fun GymScreen(modifier: Modifier = Modifier) {
                                         val stats = store.completionStats(today)
                                         WorkoutText.share(
                                             context,
-                                            WorkoutText.summary(today, status.session.type.title, sets, stats?.first, stats?.second)
+                                            WorkoutText.summary(today, sessionPlan.type.title, sets, stats?.first, stats?.second)
                                         )
                                     },
                                     shape = RoundedCornerShape(14.dp),
@@ -317,37 +322,52 @@ fun GymScreen(modifier: Modifier = Modifier) {
                             }) { Text("I went after all") }
                         }
                         DayKind.TRAINING -> {
-                            StatusRow(sessionIcon(status.session.type), "Today: ${status.session.type.title}", null)
-                            if (!answeredYes) {
-                                Text("Did you go to the gym today?", style = MaterialTheme.typography.bodyLarge)
+                            StatusRow(sessionIcon(sessionPlan.type), "Today: ${sessionPlan.type.title}", null)
+                            if (!answeredYes || selectedLocation == null) {
+                                Text("Where are you training today?", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
+                                Text("Choose your location. Home workouts use bodyweight only—no equipment.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                     Button(
                                         onClick = {
-                                            store.setCheckedIn(today)
+                                            store.setWorkoutLocation(today, WorkoutLocation.GYM)
+                                            selectedLocation = WorkoutLocation.GYM
                                             answeredYes = true
                                         },
                                         shape = RoundedCornerShape(14.dp),
                                         modifier = Modifier.weight(1f)
                                     ) {
-                                        Icon(Icons.Filled.Check, null, Modifier.size(18.dp))
+                                        Icon(Icons.Filled.FitnessCenter, null, Modifier.size(18.dp))
                                         Spacer(Modifier.width(6.dp))
-                                        Text("Yes")
+                                        Text("Gym")
                                     }
-                                    OutlinedButton(
+                                    Button(
                                         onClick = {
-                                            store.setSkipped(today)
-                                            skipped = true
+                                            store.setWorkoutLocation(today, WorkoutLocation.HOME)
+                                            selectedLocation = WorkoutLocation.HOME
+                                            answeredYes = true
                                         },
                                         shape = RoundedCornerShape(14.dp),
                                         modifier = Modifier.weight(1f)
                                     ) {
-                                        Icon(Icons.Filled.Close, null, Modifier.size(18.dp))
+                                        Icon(Icons.Filled.DirectionsRun, null, Modifier.size(18.dp))
                                         Spacer(Modifier.width(6.dp))
-                                        Text("No")
+                                        Text("Home")
                                     }
                                 }
+                                OutlinedButton(
+                                    onClick = {
+                                        store.setSkipped(today)
+                                        skipped = true
+                                    },
+                                    shape = RoundedCornerShape(14.dp),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Icon(Icons.Filled.Close, null, Modifier.size(18.dp))
+                                    Spacer(Modifier.width(6.dp))
+                                    Text("Not training today")
+                                }
                             } else {
-                                Text("Checked in. Log your sets below.", color = MaterialTheme.colorScheme.primary)
+                                Text("Location today: " + if (selectedLocation == WorkoutLocation.HOME) "Home · Bodyweight only" else "Gym", color = MaterialTheme.colorScheme.primary)
                             }
                         }
                     }
@@ -357,7 +377,7 @@ fun GymScreen(modifier: Modifier = Modifier) {
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            status.session.type.muscles.forEach { MuscleChip(it) }
+                            sessionPlan.type.muscles.forEach { MuscleChip(it) }
                         }
                     }
                 }

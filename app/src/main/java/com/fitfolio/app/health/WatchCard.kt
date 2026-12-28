@@ -58,6 +58,11 @@ data class WatchData(
     val workoutMin: Long?
 )
 
+/** True when at least one Health Connect metric is present. */
+internal fun WatchData.hasAnyData(): Boolean =
+    steps != null || kcal != null || avgHr != null || maxHr != null ||
+        restingHr != null || sleepMin != null || workoutMin != null
+
 private val permissions = setOf(
     HealthPermission.getReadPermission(StepsRecord::class),
     HealthPermission.getReadPermission(TotalCaloriesBurnedRecord::class),
@@ -196,8 +201,7 @@ fun WatchCard(controller: WatchController, modifier: Modifier = Modifier) {
 
 @Composable
 private fun ReadyContent(d: WatchData, onRefresh: () -> Unit) {
-    val none = d.steps == null && d.kcal == null && d.avgHr == null && d.sleepMin == null && d.restingHr == null
-    if (none) {
+    if (!d.hasAnyData()) {
         Text(
             "No data yet. Open Garmin Connect to sync your watch, then refresh.",
             style = MaterialTheme.typography.bodySmall

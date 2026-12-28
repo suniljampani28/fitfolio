@@ -47,6 +47,19 @@ class GymStore(private val context: Context) {
     /** The user answered "Yes, I went" today. Kept so the question is not asked again after reopening. */
     fun checkedInToday(today: LocalDate): Boolean = prefs.getString(KEY_CHECKIN, null) == today.toString()
 
+    fun workoutLocation(today: LocalDate): WorkoutLocation? =
+        if (prefs.getString(KEY_LOCATION_DATE, null) == today.toString()) {
+            prefs.getString(KEY_LOCATION, null)?.let { runCatching { WorkoutLocation.valueOf(it) }.getOrNull() }
+        } else null
+
+    fun setWorkoutLocation(today: LocalDate, location: WorkoutLocation) {
+        prefs.edit()
+            .putString(KEY_LOCATION_DATE, today.toString())
+            .putString(KEY_LOCATION, location.name)
+            .apply()
+        setCheckedIn(today)
+    }
+
     fun setCheckedIn(date: LocalDate) {
         prefs.edit().putString(KEY_CHECKIN, date.toString()).apply()
     }
@@ -164,6 +177,8 @@ class GymStore(private val context: Context) {
         const val KEY_LAST_LIFTS = "last_lifts"
         const val KEY_STATS = "completion_stats"
         const val KEY_CHECKIN = "checkin_date"
+        const val KEY_LOCATION = "workout_location"
+        const val KEY_LOCATION_DATE = "workout_location_date"
         const val KEY_DRAFT = "draft"
         const val KEY_DRAFT_DATE = "draft_date"
     }
